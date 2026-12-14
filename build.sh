@@ -3,12 +3,17 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 root=$PWD
-if [[ $(uname -s) != Darwin || $(uname -m) != arm64 || ! -x /opt/X11/bin/twm ]]; then
-    echo 'Requires Apple Silicon and XQuartz in /opt/X11' >&2
+case "$(uname -s)-$(uname -m)" in
+    Darwin-arm64) arch=arm64 ;;
+    Darwin-x86_64) arch=amd64 ;;
+    *) echo 'Requires macOS on Apple Silicon or Intel' >&2; exit 1 ;;
+esac
+if [[ ! -x /opt/X11/bin/twm ]]; then
+    echo 'Requires XQuartz in /opt/X11' >&2
     exit 1
 fi
 export MACOSX_DEPLOYMENT_TARGET=14.0
-export ACLOCAL_PATH="/opt/X11/share/aclocal:/opt/homebrew/share/aclocal"
+export ACLOCAL_PATH="/opt/X11/share/aclocal:$(brew --prefix)/share/aclocal"
 export PKG_CONFIG_PATH="/opt/X11/lib/pkgconfig:/opt/X11/share/pkgconfig"
 export LIBTOOLIZE=glibtoolize
 export COPYFILE_DISABLE=1
@@ -87,11 +92,12 @@ cp "$server/COPYING" "$work/xvnc/licenses/xorg"
 cp "$server/os/Xtrans/COPYING" "$work/xvnc/licenses/xtrans"
 cp "$jpeg"/{LICENSE.md,README.ijg} "$work/xvnc/licenses/"
 cp "$jpeg/simd/README.md" "$work/xvnc/licenses/jpeg-simd.md"
+codesign --force --sign - "$work/xvnc/Xvnc"
 "$work/xvnc/Xvnc" -version
 otool -L "$work/xvnc/Xvnc"
 cp README.md "$work/xvnc/"
-tar -czf build/xvnc-darwin-arm64.tar.gz --uid 0 --gid 0 --uname root --gname wheel -C "$work" xvnc
+tar -czf build/xvnc-darwin-$arch.tar.gz --uid 0 --gid 0 --uname root --gname wheel -C "$work" xvnc
 tar -czf build/xvnc-sources.tar.gz --uid 0 --gid 0 --uname root --gname wheel \
     build.sh test.py darwin.patch LICENSE README.md build/sources/{tiger.tar.gz,xorg.tar.xz,xtrans.tar.xz,jpeg.tar.gz}
 cd build
-shasum -a 256 xvnc-darwin-arm64.tar.gz xvnc-sources.tar.gz > SHA256SUMS
+shasum -a 256 xvnc-darwin-$arch.tar.gz xvnc-sources.tar.gz > SHA256SUMS

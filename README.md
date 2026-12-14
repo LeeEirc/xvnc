@@ -1,14 +1,25 @@
-# Xvnc for Apple Silicon
+# Xvnc for macOS
 
-This repository builds the TigerVNC X server for private, per-session X11 displays on macOS. It targets macOS 14 or later on arm64 and uses the libraries, fonts and keyboard tools in [XQuartz](https://www.xquartz.org/) under `/opt/X11`.
+This repository builds the TigerVNC X server for private, per-session X11 displays on macOS. It targets macOS 14 or later on Apple Silicon and Intel and uses the libraries, fonts and keyboard tools in [XQuartz](https://www.xquartz.org/) under `/opt/X11`.
 
 ## Install
 
-Download `xvnc-darwin-arm64.tar.gz` and `SHA256SUMS` from the [same release](https://github.com/LeeEirc/xvnc/releases/latest). In the download directory, verify and unpack the archive.
+Download the archive for your Mac and `SHA256SUMS` from the [same release](https://github.com/LeeEirc/xvnc/releases/latest).
+
+| Processor | Archive |
+| --- | --- |
+| Apple Silicon | `xvnc-darwin-arm64.tar.gz` |
+| Intel | `xvnc-darwin-amd64.tar.gz` |
+
+In the download directory, verify and unpack the archive.
 
 ```sh
-grep '  xvnc-darwin-arm64.tar.gz$' SHA256SUMS | shasum -a 256 -c -
-tar -xzf xvnc-darwin-arm64.tar.gz
+case $(uname -m) in
+  arm64) arch=arm64 ;;
+  x86_64) arch=amd64 ;;
+esac
+grep "  xvnc-darwin-$arch.tar.gz$" SHA256SUMS | shasum -a 256 -c - &&
+  tar -xzf "xvnc-darwin-$arch.tar.gz"
 ./xvnc/Xvnc -version
 ```
 
@@ -16,14 +27,14 @@ Use this build with a launcher that supplies an Xauthority cookie and a private 
 
 ## Automated releases
 
-[GitHub Actions](https://github.com/LeeEirc/xvnc/actions/workflows/release.yml) builds and tests the archives on an Apple Silicon runner. Use **Run workflow** on a branch to download a test artifact. Pushing a version tag such as `v1.16.2-2` publishes the checked archives and SHA-256 checksums to Releases. Existing releases are preserved.
+[GitHub Actions](https://github.com/LeeEirc/xvnc/actions/workflows/release.yml) builds and tests the archives on native Apple Silicon and Intel runners. Use **Run workflow** on a branch to download a test artifact. Pushing a version tag such as `v1.16.2-3` publishes the checked archives and SHA-256 checksums to Releases. Existing releases are preserved.
 
 ## Build and verify
 
-Install XQuartz and the Xcode Command Line Tools. Run the following commands on Apple Silicon.
+Install XQuartz and the Xcode Command Line Tools. Run the following commands on the target Mac.
 
 ```sh
-brew install autoconf automake cmake libtool pkgconf
+brew install autoconf automake cmake libtool pkgconf nasm
 ./build.sh
 ./test.py
 ```

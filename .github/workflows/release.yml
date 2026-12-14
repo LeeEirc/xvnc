@@ -10,9 +10,21 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            machine: arm64
+          - runner: macos-15-intel
+            arch: amd64
+            machine: x86_64
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     env:
+      ARCH: ${{ matrix.arch }}
+      MACHINE: ${{ matrix.machine }}
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
     steps:
@@ -21,24 +33,25 @@ jobs:
           persist-credentials: false
       - name: Install XQuartz and build tools
         run: |
-          test "$(uname -m)" = arm64
+          test "$(uname -m)" = "$MACHINE"
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/XQuartz.pkg" \
             https://github.com/XQuartz/XQuartz/releases/download/XQuartz-2.8.6/XQuartz-2.8.6.pkg
           echo "9ac35a505095bfbd3009c3b4772f0c6421e2f79c4210ab908459270d1c447909  $RUNNER_TEMP/XQuartz.pkg" | shasum -a 256 -c -
           sudo installer -pkg "$RUNNER_TEMP/XQuartz.pkg" -target /
           sudo install -d -m 1777 /tmp/.X11-unix
-          brew install autoconf automake cmake libtool pkgconf
+          brew install autoconf automake cmake libtool pkgconf nasm
       - name: Build release archives
         run: ./build.sh
       - name: Check runtime dependencies and concurrent displays
         run: |
-          tar -xf build/xvnc-darwin-arm64.tar.gz -C build
+          tar -xf "build/xvnc-darwin-$ARCH.tar.gz" -C build
+          test "$(lipo -archs build/xvnc/Xvnc)" = "$MACHINE"
           codesign --verify build/xvnc/Xvnc
           otool -L build/xvnc/Xvnc | awk 'NR > 1 && $1 !~ /^\/(opt\/X11|usr\/lib|System\/Library)\// {print; exit 1}'
           ./test.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: xvnc-darwin-arm64
+          name: xvnc-darwin-${{ matrix.arch }}
           path: |
             build/xvnc-*.tar.gz
             build/SHA256SUMS
@@ -55,14 +68,19 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: xvnc-darwin-arm64
+          pattern: xvnc-darwin-*
       - name: Publish verified archives
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          sha256sum -c SHA256SUMS
+          for arch in arm64 amd64; do
+            (cd "xvnc-darwin-$arch" && sha256sum -c SHA256SUMS)
+            cp "xvnc-darwin-$arch/xvnc-darwin-$arch.tar.gz" .
+          done
+          cp xvnc-darwin-arm64/xvnc-sources.tar.gz .
+          sha256sum xvnc-*.tar.gz > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --verify-tag \
-            --title "Xvnc $GITHUB_REF_NAME for Apple Silicon" \
-            --notes 'Download xvnc-darwin-arm64.tar.gz for macOS with XQuartz. The source archive is for rebuilding. This build uses private RFB Unix sockets and omits TLS and PAM.' \
-            xvnc-darwin-arm64.tar.gz xvnc-sources.tar.gz SHA256SUMS
+            --title "Xvnc $GITHUB_REF_NAME for macOS" \
+            --notes 'Download xvnc-darwin-arm64.tar.gz for Apple Silicon or xvnc-darwin-amd64.tar.gz for Intel. Both require XQuartz. The source archive is for rebuilding. This build uses private RFB Unix sockets and omits TLS and PAM.' \
+            xvnc-darwin-arm64.tar.gz xvnc-darwin-amd64.tar.gz xvnc-sources.tar.gz SHA256SUMS

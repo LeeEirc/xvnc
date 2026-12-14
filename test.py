@@ -53,7 +53,8 @@ def check_display(env, allowed=True):
 
 os.chdir(Path(__file__).resolve().parent)
 with tempfile.TemporaryDirectory() as work:
-    subprocess.run(["tar", "-xf", "build/xvnc-darwin-arm64.tar.gz", "-C", work], check=True)
+    arch = {"arm64": "arm64", "x86_64": "amd64"}[os.uname().machine]
+    subprocess.run(["tar", "-xf", f"build/xvnc-darwin-{arch}.tar.gz", "-C", work], check=True)
     with server(Path(work), "one") as first:
         with server(Path(work), "two") as second:
             assert first["DISPLAY"] != second["DISPLAY"]
