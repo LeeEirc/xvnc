@@ -27,11 +27,13 @@ jobs:
       MACHINE: ${{ matrix.machine }}
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      HOMEBREW_NO_INSTALL_UPGRADE: "1"
+      HOMEBREW_MAKE_JOBS: "2"
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Install XQuartz and build tools
+      - name: Install XQuartz
         run: |
           test "$(uname -m)" = "$MACHINE"
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/XQuartz.pkg" \
@@ -39,7 +41,16 @@ jobs:
           echo "9ac35a505095bfbd3009c3b4772f0c6421e2f79c4210ab908459270d1c447909  $RUNNER_TEMP/XQuartz.pkg" | shasum -a 256 -c -
           sudo installer -pkg "$RUNNER_TEMP/XQuartz.pkg" -target /
           sudo install -d -m 1777 /tmp/.X11-unix
-          brew install autoconf automake cmake libtool pkgconf nasm
+      - name: Prepare build tools
+        run: |
+          # Hosted runners include CMake and pkg-config. Upgrading them can
+          # trigger a full CMake source build on Intel.
+          cmake --version
+          pkg-config --version
+          brew install autoconf automake libtool
+          if [[ "$ARCH" == amd64 ]] && ! command -v nasm >/dev/null; then
+            brew install nasm
+          fi
       - name: Build release archives
         run: ./build.sh
       - name: Check runtime dependencies and concurrent displays
