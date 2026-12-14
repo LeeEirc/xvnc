@@ -14,6 +14,10 @@ tar -xzf xvnc-darwin-arm64.tar.gz
 
 Use this build with a launcher that supplies an Xauthority cookie and a private RFB Unix socket. KoKo sets these up automatically. It starts and stops Xvnc per session. It works independently of macOS Screen Sharing. This build omits TLS and PAM support and is intended for local use.
 
+## Automated releases
+
+[GitHub Actions](https://github.com/LeeEirc/xvnc/actions/workflows/release.yml) builds and tests the archives on an Apple Silicon runner. Use **Run workflow** on a branch to download a test artifact. Pushing a version tag such as `v1.16.2-2` publishes the checked archives and SHA-256 checksums to Releases. Existing releases are preserved.
+
 ## Build and verify
 
 Install XQuartz and the Xcode Command Line Tools. Run the following commands on Apple Silicon.
