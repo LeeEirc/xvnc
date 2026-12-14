@@ -1,0 +1,79 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -441,8 +441,9 @@
+ if(WIN32)
+   add_subdirectory(win)
+ else()
+-  # No interest in building x related parts on Apple
+-  if(NOT APPLE)
++  if(APPLE)
++    add_subdirectory(unix/common)
++  else()
+     add_subdirectory(unix)
+   endif()
+ endif()
+--- a/unix/xserver/hw/vnc/vncPresent.c
++++ b/unix/xserver/hw/vnc/vncPresent.c
+@@ -44,7 +44,7 @@
+   return NULL;
+ }
+ 
+-static int vncPresentGetUstMsc(RRCrtcPtr crtc, CARD64 *ust, CARD64 *msc)
++static int vncPresentGetUstMsc(RRCrtcPtr crtc, uint64_t *ust, uint64_t *msc)
+ {
+   *ust = GetTimeInMicros();
+   *msc = vncGetMsc(crtc->pScreen->myNum);
+--- a/unix/xserver/hw/vnc/RFBGlue.cc
++++ b/unix/xserver/hw/vnc/RFBGlue.cc
+@@ -239,7 +239,6 @@
+ 
+ void vncSetDisplayName(const char *displayNumStr)
+ {
+-  std::string displayName(":");
+-  displayName += displayNumStr;
+-  rfb::UnixPasswordValidator::setDisplayName(displayName);
++  // TigerVNC excludes the PAM validator on macOS.
++  (void)displayNumStr;
+ }
+--- a/unix/xserver/os/connection.c
++++ b/unix/xserver/os/connection.c
+@@ -258,7 +258,8 @@
+     }
+     else { /* -displayfd and no explicit display number */
+         Bool found = 0;
+-        for (i = 0; i < 65536 - X_TCP_PORT; i++) {
++        /* Leave low display numbers for XQuartz and its X servers. */
++        for (i = 100; i < 65536 - X_TCP_PORT; i++) {
+             if (TryCreateSocket(i, &partial) && !partial) {
+                 found = 1;
+                 break;
+--- a/unix/xserver/os/xstrans.c
++++ b/unix/xserver/os/xstrans.c
+@@ -14,4 +14,4 @@
+ #define TRANS_REOPEN
+ #define TRANS_SERVER
+ #define XSERV_t
+-#include <X11/Xtrans/transport.c>
++#include "Xtrans/transport.c"
+--- a/unix/xserver/os/Xtrans/Xtranssock.c
++++ b/unix/xserver/os/Xtrans/Xtranssock.c
+@@ -1026,8 +1026,7 @@
+ 	sockname.sun_path[0] = '\0';
+ 	namelen = offsetof(struct sockaddr_un, sun_path) + 1 + strlen(&sockname.sun_path[1]);
+     }
+-    else
+-	unlink (sockname.sun_path);
++    /* On macOS bind must report EADDRINUSE for -displayfd to try the next socket. */
+ 
+     if ((status = TRANS(SocketCreateListener) (ciptr,
+ 	(struct sockaddr *) &sockname, namelen, flags)) < 0)
+--- a/unix/xserver/os/Xtrans/Xtrans.c
++++ b/unix/xserver/os/Xtrans/Xtrans.c
+@@ -1204,6 +1204,7 @@
+ 
+ 		prmsg (1,
+ 		"MakeAllCOTSServerListeners: server already running\n");
++		TRANS(Close) (ciptr);
+ 
+ 		for (j = 0; j < *count_ret; j++)
+ 		    if (temp_ciptrs[j] != NULL)
