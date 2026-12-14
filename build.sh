@@ -54,11 +54,12 @@ patch -d "$tiger" -p1 < darwin.patch
 
 # Keep the runtime independent of Homebrew's JPEG ABI.
 cmake -S "$jpeg" -B "$work/jpeg" -DCMAKE_BUILD_TYPE=Release -DENABLE_SHARED=OFF \
-    -DWITH_TOOLS=OFF -DWITH_TURBOJPEG=OFF -DCMAKE_INSTALL_PREFIX="$work/prefix"
+    -DWITH_JPEG8=ON -DWITH_TOOLS=OFF -DWITH_TURBOJPEG=OFF -DCMAKE_INSTALL_PREFIX="$work/prefix"
 cmake --build "$work/jpeg" --target install --parallel 2
 cmake -S "$tiger" -B "$work/out" -DCMAKE_BUILD_TYPE=Release -DBUILD_VIEWER=OFF \
     -DENABLE_NETTLE=OFF -DENABLE_GNUTLS=OFF -DENABLE_NLS=OFF -DENABLE_H264=OFF \
-    -DCMAKE_PREFIX_PATH="$work/prefix;/opt/X11" -DJPEG_LIBRARY="$work/prefix/lib/libjpeg.a"
+    -DCMAKE_PREFIX_PATH="$work/prefix;/opt/X11" \
+    -DJPEG_INCLUDE_DIR="$work/prefix/include" -DJPEG_LIBRARY="$work/prefix/lib/libjpeg.a"
 cmake --build "$work/out" --target unixcommon --parallel 2
 
 cd "$server"

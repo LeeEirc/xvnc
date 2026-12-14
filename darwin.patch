@@ -77,3 +77,15 @@
  
  		for (j = 0; j < *count_ret; j++)
  		    if (temp_ciptrs[j] != NULL)
+--- a/common/rfb/CMakeLists.txt
++++ b/common/rfb/CMakeLists.txt
+@@ -56,7 +56,8 @@
+   obfuscate.cxx)
+ 
+ target_include_directories(rfb PUBLIC ${CMAKE_SOURCE_DIR}/common)
+-target_include_directories(rfb SYSTEM PUBLIC ${JPEG_INCLUDE_DIR})
++# The Intel SDK can pick up Homebrew JPEG headers before -isystem paths.
++target_include_directories(rfb BEFORE PUBLIC ${JPEG_INCLUDE_DIR})
+ target_link_libraries(rfb core rdr network)
+ target_link_libraries(rfb ${JPEG_LIBRARIES} ${PIXMAN_LIBRARIES})
+ 
